@@ -1,8 +1,9 @@
 [Variables]
-ColorCard=255,255,255,245
-ColorStroke=0,0,0,15
-ColorText=0,0,0,230
-ColorDim=0,0,0,135
-ColorTrack=0,0,0,20
-ColorButton2=0,0,0,12
-ColorButton2Hover=0,0,0,28
+CardColor=255,255,255,245
+CardStroke=0,0,0,15
+TextColor=0,0,0,230
+SubColor=0,0,0,135
+TrackColor=0,0,0,20
+BtnColor=0,0,0,12
+BtnHover=0,0,0,28
+DimColor=0,0,0,70
