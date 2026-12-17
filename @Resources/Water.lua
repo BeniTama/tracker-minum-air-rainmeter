@@ -1,9 +1,23 @@
 -- Water Tracker: penyimpanan riwayat minum + kalender
 -- Format History.txt (satu baris per hari):  2026-11-12=5|08:10,09:30,11:02,13:40,15:15
 
-local MONTHS = {'Januari','Februari','Maret','April','Mei','Juni','Juli',
-                'Agustus','September','Oktober','November','Desember'}
-local DAYS = {'Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'}
+-- Semua teks yang tampil diambil dari @Resources/Lang/<bahasa>.inc (variabel L_*)
+local MONTHS, DAYS
+
+-- T('Key', a, b) -> nilai L_Key dengan %1, %2 diganti a, b
+local function T(key, ...)
+  local s = SKIN:GetVariable('L_' .. key) or key
+  for i, v in ipairs({...}) do
+    s = s:gsub('%%' .. i, (tostring(v):gsub('%%', '%%%%')))
+  end
+  return s
+end
+
+local function list(key)
+  local t = {}
+  for w in T(key):gmatch('[^,]+') do table.insert(t, w) end
+  return t
+end
 
 local file, data, today, selected, viewY, viewM, started, calOpen
 
@@ -108,9 +122,9 @@ local function hhmm(ts) return os.date('%H:%M', ts) end
 local function durText(sec)
   local mins = math.floor(sec / 60)
   local h, m = math.floor(mins / 60), mins % 60
-  if h > 0 and m > 0 then return h .. ' jam ' .. m .. ' mnt' end
-  if h > 0 then return h .. ' jam' end
-  return m .. ' mnt'
+  if h > 0 and m > 0 then return h .. ' ' .. T('Hour') .. ' ' .. m .. ' ' .. T('Min') end
+  if h > 0 then return h .. ' ' .. T('Hour') end
+  return m .. ' ' .. T('Min')
 end
 
 -- Waktu pengingat berikutnya (nil kalau pengingat mati atau di luar jam aktif hari ini)
@@ -133,21 +147,21 @@ local function Alert(test)
   local short, long, banner
   if last then
     local mins = math.floor((now - last) / 60)
-    short = 'Sudah ' .. durText(now - last) .. ' belum minum'
+    short = T('AgoLong', durText(now - last))
     -- versi ringkas untuk banner yang sempit, mis. "1j 23m"
     local h, m = math.floor(mins / 60), mins % 60
-    banner = 'Waktunya minum  -  ' .. (h > 0 and (h .. 'j ') or '') .. m .. 'm lalu'
+    banner = T('BannerAgo', (h > 0 and (h .. T('H') .. ' ') or '') .. m .. T('M'))
   else
-    short = 'Belum minum hari ini'
-    banner = 'Waktunya minum  -  belum minum'
+    short = T('NoDrinkToday')
+    banner = T('BannerNone')
   end
-  long = short .. '. Hari ini baru ' .. e.count .. ' dari ' .. SKIN:GetVariable('Target') .. ' gelas.'
+  long = T('ToastBody', short, e.count, SKIN:GetVariable('Target'))
 
   alerting = true
   bang('!SetVariable', 'Alert', 1)
   bang('!SetVariable', 'AlertText', banner)
   if notif == 1 then
-    bang('!SetVariable', 'ToastTitle', test and 'Tes pengingat minum' or 'Waktunya minum air')
+    bang('!SetVariable', 'ToastTitle', test and T('ToastTest') or T('ToastTitle'))
     bang('!SetVariable', 'ToastMsg', long)
     bang('!UpdateMeasure', 'MeasureToast')
     bang('!CommandMeasure', 'MeasureToast', 'Run')
@@ -181,22 +195,22 @@ local function Push()
   bang('!SetVariable', 'Count', e.count)
   bang('!SetVariable', 'LastTime', e.times[#e.times] or '-')
 
-  local info = 'Terakhir ' .. (e.times[#e.times] or '-')
+  local info = T('Last') .. ' ' .. (e.times[#e.times] or '-')
   local due = nextDue()
   if remMin > 0 and not targetReached() and due then
-    info = info .. '  -  ingat ' .. hhmm(due)
+    info = info .. '  -  ' .. T('Next') .. ' ' .. hhmm(due)
   end
   bang('!SetVariable', 'InfoLeft', info)
   -- Lonceng abu-abu; ikonnya redup saat pengingat mati
-  bang('!SetVariable', 'BellFill', SKIN:GetVariable('ColorButton2'))
-  bang('!SetVariable', 'BellIcon', remMin > 0 and SKIN:GetVariable('ColorText') or SKIN:GetVariable('ColorDim'))
+  bang('!SetVariable', 'BellFill', SKIN:GetVariable('BtnColor'))
+  bang('!SetVariable', 'BellIcon', remMin > 0 and SKIN:GetVariable('TextColor') or SKIN:GetVariable('SubColor'))
   bang('!SetVariable', 'Previous', Get(offsetDate(today, -1)).count)
   if calOpen == 1 then
     bang('!SetVariable', 'CalFill', SKIN:GetVariable('Accent'))
     bang('!SetVariable', 'CalIcon', SKIN:GetVariable('ColorOnAccent'))
   else
-    bang('!SetVariable', 'CalFill', SKIN:GetVariable('ColorButton2'))
-    bang('!SetVariable', 'CalIcon', SKIN:GetVariable('ColorText'))
+    bang('!SetVariable', 'CalFill', SKIN:GetVariable('BtnColor'))
+    bang('!SetVariable', 'CalIcon', SKIN:GetVariable('TextColor'))
   end
   bang('!UpdateMeasureGroup', 'Data')
 end
@@ -206,8 +220,8 @@ local function Draw()
   local glass = num(SKIN:GetVariable('GlassSize'), 250)
   local accent = rgb(SKIN:GetVariable('Accent'))
   local done = rgb(SKIN:GetVariable('ColorDone'))
-  local text = SKIN:GetVariable('ColorText')
-  local dim = SKIN:GetVariable('ColorDim')
+  local text = SKIN:GetVariable('TextColor')
+  local dim = SKIN:GetVariable('SubColor')
 
   local first = os.time{year = viewY, month = viewM, day = 1, hour = 12}
   local offset = (tonumber(os.date('%w', first)) + 6) % 7          -- minggu dimulai Senin
@@ -257,20 +271,20 @@ local function Draw()
   local y, m, d = parseDate(selected)
   local wday = tonumber(os.date('%w', os.time{year = y, month = m, day = d, hour = 12}))
   local e = Get(selected)
-  local title = DAYS[wday + 1] .. ', ' .. d .. ' ' .. MONTHS[m]
-  if selected == today then title = title .. '  (hari ini)' end
+  local title = DAYS[wday + 1] .. ', ' .. d .. ' ' .. MONTHS[m]:sub(1, 3)
+  if selected == today then title = title .. '  ' .. T('TodaySuffix') end
   local info, times
   if e.count > 0 then
-    info = e.count .. ' gelas  -  ' .. (e.count * glass) .. ' ml'
+    info = e.count .. ' ' .. T('Glasses') .. '  -  ' .. (e.count * glass) .. ' ml'
     if #e.times > 0 then
-      times = 'Jam: ' .. table.concat(e.times, '  ')
+      times = T('Times') .. ' ' .. table.concat(e.times, '  ')
     else
-      times = 'Jam minum tidak tercatat'
+      times = T('NoTimes')
     end
   elseif selected > today then
-    info, times = 'Belum terjadi', ''
+    info, times = T('NotYet'), ''
   else
-    info, times = 'Tidak ada catatan', ''
+    info, times = T('NoRecord'), ''
   end
   bang('!SetOption', 'MeterDetailTitle', 'Text', title)
   bang('!SetOption', 'MeterDetailInfo', 'Text', info)
@@ -278,10 +292,10 @@ local function Draw()
 
   local summary
   if logged == 0 then
-    summary = 'Belum ada catatan di bulan ini'
+    summary = T('MonthEmpty')
   else
-    local avg = string.format('%.1f', sum / logged):gsub('%.', ',')
-    summary = reached .. ' hari target tercapai  -  rata-rata ' .. avg .. ' gelas/hari'
+    local avg = string.format('%.1f', sum / logged):gsub('%.', T('Decimal'))
+    summary = T('MonthSummary', reached, avg)
   end
   bang('!SetOption', 'MeterCalSummary', 'Text', summary)
 
@@ -305,6 +319,7 @@ function Initialize()
   local t = os.date('*t')
   viewY, viewM = t.year, t.month
   calOpen = num(SKIN:GetVariable('CalOpen'), 0)
+  MONTHS, DAYS = list('Months'), list('Days')
   ReadSettings()
   started = false
 end

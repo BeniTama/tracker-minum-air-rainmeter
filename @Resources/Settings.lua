@@ -8,20 +8,27 @@ local s, file, started
 local function bang(...) SKIN:Bang(...) end
 local function num(v, d) return tonumber(v) or d end
 
+-- Teks dari @Resources/Lang/<bahasa>.inc; %1 diganti argumen
+local function T(key, a)
+  local s = SKIN:GetVariable('L_' .. key) or key
+  if a then s = s:gsub('%%1', (tostring(a):gsub('%%', '%%%%'))) end
+  return s
+end
+
 local function durText(mins)
   local h, m = math.floor(mins / 60), mins % 60
-  if h > 0 and m > 0 then return h .. ' jam ' .. m .. ' mnt' end
-  if h > 0 then return h .. ' jam' end
-  return m .. ' mnt'
+  if h > 0 and m > 0 then return h .. ' ' .. T('Hour') .. ' ' .. m .. ' ' .. T('Min') end
+  if h > 0 then return h .. ' ' .. T('Hour') end
+  return m .. ' ' .. T('Min')
 end
 
 local function Draw()
   local accent = SKIN:GetVariable('Accent')
   local on = SKIN:GetVariable('ColorOnAccent')
-  local text = SKIN:GetVariable('ColorText')
-  local chipBg = SKIN:GetVariable('ColorButton2')
-  local dim = SKIN:GetVariable('ColorDim')
-  local track = SKIN:GetVariable('ColorTrack')
+  local text = SKIN:GetVariable('TextColor')
+  local chipBg = SKIN:GetVariable('BtnColor')
+  local dim = SKIN:GetVariable('SubColor')
+  local track = SKIN:GetVariable('TrackColor')
 
   for i, v in ipairs(CHIPS) do
     local sel = (s.ReminderMin == v)
@@ -33,9 +40,9 @@ local function Draw()
 
   local custom
   if s.ReminderMin <= 0 then
-    custom = 'Pengingat mati'
+    custom = T('ReminderOff')
   else
-    custom = 'Setiap ' .. durText(s.ReminderMin)
+    custom = T('Every', durText(s.ReminderMin))
   end
   bang('!SetOption', 'MeterCustomText', 'Text', custom)
   bang('!SetOption', 'MeterStartValue', 'Text', string.format('%02d:00', s.ActiveStart))
