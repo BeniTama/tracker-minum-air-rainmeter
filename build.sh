@@ -24,7 +24,7 @@ cd "$root"
 find . -type f \
     -not -path './.git/*' -not -path './dist/*' \
     -not -name '.gitignore' -not -name 'build.sh' \
-    -not -name 'CLAUDE.md' -not -name 'IDEAS.md' \
+    -not -name 'CLAUDE.md' -not -name 'IDEAS.md' -not -name 'README.md' \
     -not -path './@Resources/History.txt' \
     \( -not -path './@Resources/Fonts/*' -o -name '.gitkeep' \) \
     -print0 |
