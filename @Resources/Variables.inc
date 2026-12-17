@@ -8,3 +8,4 @@ ReminderMin=120
 ActiveStart=6
 ActiveEnd=23
 ReminderNotif=1
+Language=en
